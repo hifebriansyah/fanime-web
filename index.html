@@ -14,8 +14,8 @@
       --border: #2c2935;
       --text: #f3f2f7;
       --muted: #9893a5;
-      --accent: #7c6aef;
-      --accent-hover: #8f80f5;
+      --accent: #0aa86d;
+      --accent-hover: #10b981;
       --green: #22c55e;
       --blue: #3b82f6;
       --amber: #f59e0b;
@@ -34,7 +34,7 @@
       position: sticky; top: 0; z-index: 20;
       background: rgba(16, 15, 18, 0.88);
       backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
+      border-bottom: none;
     }
     .nav {
       max-width: 1180px; margin: 0 auto; padding: 12px 20px;
@@ -64,14 +64,18 @@
       white-space: nowrap; z-index: 50; box-shadow: 0 6px 18px rgba(0,0,0,0.45);
     }
     .disk-ring:hover .disk-tip { display: block; }
-    .nav-links { display: flex; gap: 8px; align-items: center; }
+    .nav-links { display: flex; gap: 10px; align-items: center; }
+    .nav-pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 4px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+    }
     .nav-btn {
-      padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 500;
-      color: var(--muted); cursor: pointer; border: 1px solid transparent; background: transparent;
+      padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 500;
+      color: var(--muted); cursor: pointer; border: none; background: transparent;
+      display: inline-flex; align-items: center; justify-content: center; transition: background .15s, color .15s;
     }
-    .nav-btn.active, .nav-btn:hover {
-      color: var(--text); background: var(--surface); border-color: var(--border);
-    }
+    .nav-btn:hover { color: var(--text); }
+    .nav-btn.active { color: #fff; background: var(--accent); }
     main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
     .section-title {
       font-size: 16px; font-weight: 600; margin: 24px 0 14px;
@@ -82,19 +86,39 @@
       grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
       gap: 16px;
     }
+    .tabs {
+      display: flex; width: 100%; gap: 4px; padding: 4px; margin-bottom: 18px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+    }
+    .tab {
+      flex: 1; text-align: center; padding: 8px 12px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; color: var(--muted);
+      background: transparent; border: none; cursor: pointer; transition: background .15s, color .15s;
+    }
+    .tab.active { color: #fff; background: var(--accent); }
+    .tab:hover:not(.active) { color: var(--text); }
     .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
       overflow: hidden; cursor: pointer; transition: transform .15s, border-color .15s;
-      display: flex; flex-direction: column;
+      display: block; aspect-ratio: 2/3;
     }
     .card:hover { transform: translateY(-2px); border-color: var(--accent); }
-    .card-img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: var(--surface-2); }
-    .card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .card-img { width: 100%; height: 100%; object-fit: cover; display: block; background: var(--surface-2); }
+    .card-grad {
+      position: absolute; inset: 0;
+      background: linear-gradient(to top, rgba(10,9,13,0.94) 0%, rgba(10,9,13,0.35) 45%, transparent 75%);
+      display: flex; flex-direction: column; justify-content: flex-end; padding: 10px;
+    }
     .card-title {
-      font-size: 13px; font-weight: 600; line-height: 1.35;
+      font-size: 13px; font-weight: 700; line-height: 1.25;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
-    .card-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; margin-top: auto; }
+    .card-meta { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge {
+      position: absolute; top: 8px; right: 8px; background: rgba(16,15,18,0.85);
+      border: 1px solid var(--accent); color: #fff; font-size: 10px; font-weight: 700;
+      padding: 2px 7px; border-radius: 99px;
+    }
     .pill {
       display: inline-flex; align-items: center; gap: 5px;
       padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
@@ -103,7 +127,16 @@
     .pill-blue { background: rgba(59,130,246,.16); color: #93c5fd; }
     .pill-amber { background: rgba(245,158,11,.16); color: #fcd34d; }
     .pill-muted { background: var(--surface-2); color: var(--muted); }
-    .search-bar { display: flex; gap: 10px; margin-bottom: 20px; }
+    .search-bar {
+      display: flex; align-items: center; width: 100%; margin-bottom: 20px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px;
+    }
+    .search-bar:focus-within { border-color: var(--accent); }
+    .search-bar input {
+      flex: 1; background: transparent; border: none; color: var(--text);
+      padding: 8px 16px; font-size: 14px; outline: none;
+    }
+    .search-bar .btn { border-radius: 999px; height: 36px; min-width: 44px; }
     input, select {
       background: var(--surface); border: 1px solid var(--border); color: var(--text);
       padding: 10px 14px; border-radius: 10px; font-size: 14px; outline: none;
@@ -121,7 +154,7 @@
     .btn-ghost:hover { border-color: var(--accent); background: var(--surface); }
     .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 7px; }
     .hero {
-      display: flex; gap: 20px; background: var(--surface); border: 1px solid var(--border);
+      display: flex; gap: 20px; background: var(--surface); border: 1px solid var(--accent);
       border-radius: 14px; padding: 18px; margin-bottom: 20px; flex-wrap: wrap;
     }
     .hero img { width: 140px; height: 210px; object-fit: cover; border-radius: 10px; background: var(--surface-2); }
@@ -211,14 +244,15 @@
 <body>
   <header>
     <div class="nav">
-      <a class="brand" href="/" onclick="spaLink(event, '/')">
-        <img src="/logo.png" width="26" height="26" style="border-radius:6px;display:block" />
-        fanime
+      <a class="brand" href="/" title="fanime" aria-label="fanime" onclick="spaLink(event, '/')">
+        <img src="/logo.png" width="36" height="36" style="border-radius:9px;display:block" alt="fanime" />
       </a>
       <div class="nav-links">
-        <a class="nav-btn" id="nav-list" href="/" onclick="spaLink(event, '/')">Lists</a>
-        <a class="nav-btn" id="nav-search" href="/search" onclick="spaLink(event, '/search')">Search</a>
-        <a class="nav-btn" id="nav-downloads" href="/downloads" onclick="spaLink(event, '/downloads')">Downloads & Settings</a>
+        <div class="nav-pill">
+          <a class="nav-btn" id="nav-list" href="/" title="Home" aria-label="Home" onclick="spaLink(event, '/')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></a>
+          <a class="nav-btn" id="nav-downloads" href="/downloads" title="Downloads & Settings" aria-label="Downloads & Settings" onclick="spaLink(event, '/downloads')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></a>
+          <a class="nav-btn" id="nav-search" href="/search" title="Search" aria-label="Search" onclick="spaLink(event, '/search')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a>
+        </div>
         <div class="disk-ring" id="disk-ring">
           <svg class="disk-svg" viewBox="0 0 36 36">
             <circle class="disk-bg" cx="18" cy="18" r="14"></circle>
@@ -278,12 +312,10 @@
       return '<div class="grid">' + items.map(a => `
         <a class="card" href="/anime/${a.id}" onclick="spaLink(event, '/anime/${a.id}')">
           <img class="card-img" src="${a.cover || ''}" loading="lazy" />
-          <div class="card-body">
+          ${a.downloadedEps && a.downloadedEps.length ? `<div class="badge">${a.downloadedEps.length} MP4</div>` : ''}
+          <div class="card-grad">
             <div class="card-title">${a.title}</div>
-            <div class="card-meta">
-              <span>${a.airedEpisodes || a.episodes || '?'} eps</span>
-              ${a.downloadedEps && a.downloadedEps.length ? `<span class="pill pill-green">${a.downloadedEps.length} MP4</span>` : ''}
-            </div>
+            <div class="card-meta">${[a.studio, a.status && a.status !== 'Unknown' ? a.status : ''].filter(Boolean).join(' • ') || ((a.airedEpisodes || a.episodes || '?') + ' eps')}</div>
           </div>
         </a>
       `).join('') + '</div>';
@@ -292,13 +324,15 @@
     async function renderListPage() {
       app.innerHTML = '<div style="color:var(--muted)">Loading lists...</div>';
       const data = await fetch('/api/lists').then(r => r.json());
+      const tab = new URLSearchParams(location.search).get('tab') || 'list';
+      const items = tab === 'today' ? data.today : tab === 'week' ? data.trending : data.myList;
       app.innerHTML = `
-        <div class="section-title"><span>My List (Watching & Planning)</span></div>
-        ${renderCards(data.myList)}
-        <div class="section-title"><span>Top 10 Airing Today</span></div>
-        ${renderCards(data.today)}
-        <div class="section-title"><span>Top 10 Airing This Week</span></div>
-        ${renderCards(data.trending)}
+        <div class="tabs">
+          <a class="tab ${tab === 'list' ? 'active' : ''}" href="/?tab=list" onclick="spaLink(event, '/?tab=list')">List</a>
+          <a class="tab ${tab === 'today' ? 'active' : ''}" href="/?tab=today" onclick="spaLink(event, '/?tab=today')">Today</a>
+          <a class="tab ${tab === 'week' ? 'active' : ''}" href="/?tab=week" onclick="spaLink(event, '/?tab=week')">Week</a>
+        </div>
+        ${renderCards(items)}
       `;
     }
 
@@ -306,10 +340,12 @@
       app.innerHTML = `
         <form class="search-bar" onsubmit="doSearch(event)">
           <input id="sq" type="text" placeholder="Search anime (e.g. Frieren, One Piece, Fool Night)..." autofocus />
-          <button class="btn" type="submit">Search</button>
+          <button class="btn" type="submit" title="Search" aria-label="Search" style="display:inline-flex;align-items:center;justify-content:center;padding:0 14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
         </form>
         <div id="search-results"></div>
       `;
+      requestAnimationFrame(() => { const el = document.getElementById('sq'); if (el) el.focus(); });
+      setTimeout(() => { const el = document.getElementById('sq'); if (el) el.focus(); }, 20);
     }
 
     async function doSearch(e) {
@@ -696,6 +732,8 @@
           </div>
           <div class="section-title"><span>Active & Queued Downloads</span></div>
           <div id="dl-list-box"></div>
+          <div class="section-title"><span>Download History</span></div>
+          <div id="dl-history-box"></div>
         `;
       }
       const box = document.getElementById('dl-list-box');
@@ -712,6 +750,24 @@
           ${j.state === 'downloading' ? `<div class="progress-wrap"><div class="progress-fill" style="width:${j.percent}%"></div></div>` : ''}
         </div>
       `).join('') + '</div>' : '<div style="color:var(--muted);font-size:13px">No active or queued downloads.</div>';
+
+      const hbox = document.getElementById('dl-history-box');
+      if (hbox) {
+        const hist = dl.history || [];
+        hbox.innerHTML = hist.length ? '<div class="ep-list">' + hist.map(h => {
+          const dt = h.completedAt ? new Date(h.completedAt * 1000).toLocaleString() : '';
+          return `
+            <a class="ep-row" href="/anime/${h.mediaId}" onclick="spaLink(event, '/anime/${h.mediaId}')">
+              <div class="ep-left">
+                <span class="ep-num">${h.title} — Ep ${h.episode}</span>
+                <span class="pill ${h.auto ? 'pill-blue' : 'pill-muted'}">${h.auto ? 'Auto' : 'Manual'}</span>
+                <span class="pill ${h.state === 'done' ? 'pill-green' : 'pill-amber'}">${h.state === 'done' ? fmtMB(h.sizeBytes) : (h.error || 'error')}</span>
+              </div>
+              <span style="font-size:11px;color:var(--muted)">${dt}</span>
+            </a>
+          `;
+        }).join('') + '</div>' : '<div style="color:var(--muted);font-size:13px">No download history yet.</div>';
+      }
     }
 
     async function saveSettings() {

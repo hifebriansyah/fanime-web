@@ -8,14 +8,15 @@ trusted network.
 
 ## What it does
 
-- Lists titles from an AniList account plus titles added by hand, today's top
-  titles and trending ones. Search and details also come from AniList.
+- Three tabs: List (an AniList account plus titles added by hand), Today and
+  Week for the top titles. Search and details also come from AniList.
 - Downloads episodes one at a time as MP4 from the providers in
   `providers.go`, tried in order. Interrupted files resume. The speed can be
   limited in the settings.
 - Downloads automatically every 30 minutes by default: up to the latest 30
   episodes of titles in the list that are still airing, and episode 1 of the top
   and trending titles. Turn it off in the settings.
+- Keeps a history of the last 500 finished or failed downloads.
 - Plays downloaded episodes, with opening and ending times from AniSkip.
 - Saves details and pictures of listed and downloaded titles for offline use.
 

@@ -30,6 +30,7 @@ const (
 	defaultLibraryDir = "/home/mf/.config/seanime/anime"
 	defaultALUser     = "hifebriansyah"
 	offlineCacheDir   = "/home/mf/.config/seanime/fanime-offline"
+	dlHistoryPath     = "/home/mf/.config/seanime/fanime-dl-history.json"
 )
 
 type Config struct {
@@ -75,6 +76,59 @@ type EpisodeInfo struct {
 	Downloaded      bool         `json:"downloaded"`
 	SizeBytes       int64        `json:"sizeBytes"`
 	DownloadJob     *DownloadJob `json:"downloadJob,omitempty"`
+}
+
+
+type DownloadHistoryItem struct {
+	MediaID     int    `json:"mediaId"`
+	Title       string `json:"title"`
+	Episode     int    `json:"episode"`
+	Provider    string `json:"provider"`
+	State       string `json:"state"`
+	SizeBytes   int64  `json:"sizeBytes"`
+	Auto        bool   `json:"auto"`
+	Error       string `json:"error,omitempty"`
+	CompletedAt int64  `json:"completedAt"`
+}
+
+var (
+	dlHistoryMu sync.Mutex
+	dlHistory   []DownloadHistoryItem
+)
+
+func loadDownloadHistory() {
+	dlHistoryMu.Lock()
+	defer dlHistoryMu.Unlock()
+	if raw, err := os.ReadFile(dlHistoryPath); err == nil {
+		_ = json.Unmarshal(raw, &dlHistory)
+	}
+}
+
+func recordDownloadHistory(job *DownloadJob) {
+	if job == nil || (job.State != "done" && job.State != "error") {
+		return
+	}
+	dlHistoryMu.Lock()
+	defer dlHistoryMu.Unlock()
+	item := DownloadHistoryItem{
+		MediaID:     job.MediaID,
+		Title:       job.Title,
+		Episode:     job.Episode,
+		Provider:    job.Provider,
+		State:       job.State,
+		SizeBytes:   job.TotalBytes,
+		Auto:        job.Tier > 0,
+		Error:       job.Error,
+		CompletedAt: time.Now().Unix(),
+	}
+	dlHistory = append([]DownloadHistoryItem{item}, dlHistory...)
+	if len(dlHistory) > 500 {
+		dlHistory = dlHistory[:500]
+	}
+	_ = os.MkdirAll(filepath.Dir(dlHistoryPath), 0o755)
+	if data, err := json.Marshal(dlHistory); err == nil {
+		_ = os.WriteFile(dlHistoryPath, data, 0o644)
+	}
 }
 
 var (
@@ -786,6 +840,7 @@ func runDownloadWorker() {
 		dlMu.Unlock()
 
 		executeDownload(job)
+		recordDownloadHistory(job)
 	}
 }
 
@@ -1137,6 +1192,7 @@ func writeJSON(w http.ResponseWriter, v any) {
 
 func main() {
 	loadConfig()
+	loadDownloadHistory()
 	go runDownloadWorker()
 	go runAutoScheduler()
 
@@ -1473,9 +1529,14 @@ func main() {
 			q = append(q, *j)
 		}
 		dlMu.RUnlock()
+		dlHistoryMu.Lock()
+		hist := make([]DownloadHistoryItem, len(dlHistory))
+		copy(hist, dlHistory)
+		dlHistoryMu.Unlock()
 		writeJSON(w, map[string]any{
-			"active": act,
-			"queue":  q,
+			"active":  act,
+			"queue":   q,
+			"history": hist,
 		})
 	})
 
