@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -169,14 +170,64 @@ func resolveAnimeHeaven(titles []string, ep int) (string, map[string]string, err
 	if err != nil {
 		return "", nil, err
 	}
-	videoURL := ""
+	var candidates []string
+	searchHTML := gateHTML
 	if vm := reAHVideo.FindStringSubmatch(gateHTML); len(vm) == 2 {
-		for _, sm := range reAHSource.FindAllStringSubmatch(vm[1], -1) {
-			if strings.Contains(strings.ToLower(sm[1]), ".mp4") {
-				videoURL = strings.ReplaceAll(sm[1], "&amp;", "&")
-				break
-			}
+		searchHTML = vm[1]
+	}
+	for _, sm := range reAHSource.FindAllStringSubmatch(searchHTML, -1) {
+		u := strings.ReplaceAll(sm[1], "&amp;", "&")
+		low := strings.ToLower(u)
+		if !strings.Contains(low, ".mp4") || strings.Contains(low, "&bot") || strings.Contains(low, "&error") {
+			continue
 		}
+		candidates = append(candidates, u)
+	}
+	if len(candidates) == 0 && searchHTML != gateHTML {
+		for _, sm := range reAHSource.FindAllStringSubmatch(gateHTML, -1) {
+			u := strings.ReplaceAll(sm[1], "&amp;", "&")
+			low := strings.ToLower(u)
+			if !strings.Contains(low, ".mp4") || strings.Contains(low, "&bot") || strings.Contains(low, "&error") {
+				continue
+			}
+			candidates = append(candidates, u)
+		}
+	}
+	// Prefer candidates matching gateKey first
+	var ordered []string
+	for _, u := range candidates {
+		if strings.Contains(u, gateKey) {
+			ordered = append(ordered, u)
+		}
+	}
+	for _, u := range candidates {
+		if !strings.Contains(u, gateKey) {
+			ordered = append(ordered, u)
+		}
+	}
+	videoURL := ""
+	log.Printf("AH ep=%d gateKey=%s ordered=%v", ep, gateKey, ordered)
+	for _, u := range ordered {
+		req, err := http.NewRequest("HEAD", u, nil)
+		if err != nil {
+			continue
+		}
+		req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+		req.Header.Set("Referer", base+"/")
+		resp, err := scraperClient.Do(req)
+		if err != nil {
+			continue
+		}
+		cl := resp.ContentLength
+		log.Printf("AH HEAD %s -> status=%d cl=%d", u, resp.StatusCode, cl)
+		resp.Body.Close()
+		if resp.StatusCode < 400 && cl != placeholderSize && cl > 5*1024*1024 {
+			videoURL = u
+			break
+		}
+	}
+	if videoURL == "" && len(ordered) > 0 {
+		videoURL = ordered[0]
 	}
 	if videoURL == "" {
 		if tm := reAHToken.FindStringSubmatch(gateHTML); len(tm) == 3 {
@@ -186,7 +237,7 @@ func resolveAnimeHeaven(titles []string, ep int) (string, map[string]string, err
 	if videoURL == "" {
 		return "", nil, fmt.Errorf("animeheaven: mp4 url not found")
 	}
-	return videoURL, map[string]string{"Referer": base + "/"}, nil
+	return videoURL, map[string]string{"Referer": base + "/", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}, nil
 }
 
 func resolveAnimeGG(titles []string, ep int) (string, map[string]string, error) {

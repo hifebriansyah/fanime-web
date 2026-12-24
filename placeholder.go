@@ -18,7 +18,13 @@ const (
 // isPlaceholderClip compares the size first, so real episodes are never hashed.
 func isPlaceholderClip(path string) bool {
 	st, err := os.Stat(path)
-	if err != nil || st.Size() != placeholderSize {
+	if err != nil {
+		return false
+	}
+	if st.Size() < 5*1024*1024 {
+		return true
+	}
+	if st.Size() != placeholderSize {
 		return false
 	}
 	f, err := os.Open(path)
