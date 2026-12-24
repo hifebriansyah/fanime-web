@@ -207,6 +207,8 @@
     @media (max-width: 600px) { #vol { display: none; } }
     .player-box.idle .controls { opacity: 0; pointer-events: none; }
     .player-box.idle .video-wrap { cursor: none; }
+    /* Keep the "Playing" bar clear of the sticky header when scrolled to. */
+    #player-slot { scroll-margin-top: 80px; }
     #player-slot:fullscreen { background: #000; }
     #player-slot:fullscreen .player-box { height: 100%; margin: 0; border: 0; border-radius: 0; }
     #player-slot:fullscreen .video-wrap { height: 100%; }

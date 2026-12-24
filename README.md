@@ -16,6 +16,9 @@ trusted network.
 - Downloads automatically every 30 minutes by default: up to the latest 30
   episodes of titles in the list that are still airing, and episode 1 of the top
   and trending titles. Turn it off in the settings.
+- Rejects the "watch on our site" clip AnimeHeaven sometimes sends instead of an
+  episode: the download shows as failed, and automatic downloads skip that
+  episode until fanime restarts.
 - Keeps a history of the last 500 finished or failed downloads.
 - Plays downloaded episodes, with opening and ending times from AniSkip.
 - Saves details and pictures of listed and downloaded titles for offline use.
@@ -29,6 +32,7 @@ downloads are queued again by the next check, manual ones are not.
 |---|---|
 | `main.go` | Server, API, download queue and scheduler |
 | `providers.go` | Finds the MP4 of an episode at each provider |
+| `placeholder.go` | Recognises the placeholder clip by size and SHA-256 |
 | `index.html`, `logo.png` | The web page, built into the binary |
 | `fanime.service` | The systemd user service |
 | `deploy.sh` | Pull, build and restart on mf-asus |

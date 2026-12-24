@@ -794,6 +794,10 @@ func enqueueJob(mediaID int, title string, ep int, prov string, tier int) bool {
 			return false
 		}
 	}
+	// Automatic downloads do not ask again for an episode that was a placeholder.
+	if last := recentMap[jobKey(mediaID, ep)]; tier > 0 && last != nil && last.Error == errPlaceholder {
+		return false
+	}
 	if prov == "" {
 		prov = "auto"
 	}
@@ -1011,6 +1015,16 @@ func executeDownload(job *DownloadJob) {
 		}
 	}
 	f.Close()
+
+	if isPlaceholderClip(partPath) {
+		_ = os.Remove(partPath)
+		dlMu.Lock()
+		job.State = "error"
+		job.Error = errPlaceholder
+		dlMu.Unlock()
+		log.Printf("Rejected placeholder clip from %s: %s", prov, destPath)
+		return
+	}
 
 	if err := os.Rename(partPath, destPath); err != nil {
 		dlMu.Lock()
