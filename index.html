@@ -46,16 +46,10 @@
     }
     .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
     .disk-ring {
-      display: flex; align-items: center; gap: 6px;
-      font-size: 11px; color: var(--muted); position: relative; margin-left: 6px; cursor: default;
-    }
-    .disk-svg { width: 32px; height: 32px; transform: rotate(-90deg); }
-    .disk-bg { fill: none; stroke: var(--surface-2); stroke-width: 3; }
-    .disk-fg { fill: none; stroke: var(--green); stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset .3s; }
-    .disk-pct {
-      position: absolute; left: 0; top: 0; width: 32px; height: 32px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 9px; font-weight: 700; color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 40px; padding: 0 14px; border-radius: 999px; background: transparent;
+      border: 1.5px solid var(--accent); color: var(--text);
+      font-size: 11px; font-weight: 700; position: relative; cursor: default;
     }
     .disk-tip {
       display: none; position: absolute; right: 0; top: 38px;
@@ -67,7 +61,7 @@
     .nav-links { display: flex; gap: 10px; align-items: center; }
     .nav-pill {
       display: inline-flex; align-items: center; gap: 4px; padding: 4px;
-      background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+      height: 40px; background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
     }
     .nav-btn {
       padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 500;
@@ -254,11 +248,7 @@
           <a class="nav-btn" id="nav-search" href="/search" title="Search" aria-label="Search" onclick="spaLink(event, '/search')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a>
         </div>
         <div class="disk-ring" id="disk-ring">
-          <svg class="disk-svg" viewBox="0 0 36 36">
-            <circle class="disk-bg" cx="18" cy="18" r="14"></circle>
-            <circle class="disk-fg" id="disk-fg" cx="18" cy="18" r="14" stroke-dasharray="87.96" stroke-dashoffset="87.96"></circle>
-          </svg>
-          <span class="disk-pct" id="disk-pct">--%</span>
+          <span id="disk-pct">--%</span>
           <span class="disk-tip" id="disk-tip">-- / -- GB</span>
         </div>
       </div>
@@ -795,13 +785,11 @@
       try {
         const d = await fetch('/api/disk').then(r => r.json());
         const pct = Math.max(0, Math.min(100, d.freePercent || 0));
-        const circ = 2 * Math.PI * 14;
-        const fg = document.getElementById('disk-fg');
         const txt = document.getElementById('disk-pct');
         const ring = document.getElementById('disk-ring');
-        if (fg && txt && ring) {
-          fg.style.strokeDashoffset = (circ * (1 - pct / 100)).toFixed(2);
-          fg.style.stroke = pct < 15 ? 'var(--red)' : pct < 30 ? 'var(--amber)' : 'var(--green)';
+        if (txt && ring) {
+          const col = pct < 10 ? 'var(--red)' : pct < 30 ? 'var(--amber)' : 'var(--accent)';
+          ring.style.borderColor = col;
           txt.textContent = pct + '%';
           const freeGB = (d.freeBytes / (1024 ** 3)).toFixed(1);
           const totGB = (d.totalBytes / (1024 ** 3)).toFixed(1);
