@@ -209,13 +209,34 @@
     .player-box.idle .video-wrap { cursor: none; }
     /* Keep the "Playing" bar clear of the sticky header when scrolled to. */
     #player-slot { scroll-margin-top: 80px; }
-    #player-slot:fullscreen { background: #000; }
-    #player-slot:fullscreen .player-box { height: 100%; margin: 0; border: 0; border-radius: 0; }
-    #player-slot:fullscreen .video-wrap { height: 100%; }
-    #player-slot:fullscreen video { width: 100%; height: 100%; max-height: none; }
-    #player-slot.fill:fullscreen video { object-fit: cover; }
-    #player-slot:fullscreen .player-head { position: absolute; top: 0; left: 0; right: 0; z-index: 11; background: rgba(16,15,18,.75); border: 0; transition: opacity .2s; }
-    #player-slot:fullscreen .idle .player-head { opacity: 0; pointer-events: none; }
+    #player-slot:is(:fullscreen, .cover) { background: #000; }
+    #player-slot:is(:fullscreen, .cover) .player-box { height: 100%; margin: 0; border: 0; border-radius: 0; }
+    #player-slot:is(:fullscreen, .cover) .video-wrap { height: 100%; }
+    #player-slot:is(:fullscreen, .cover) video { width: 100%; height: 100%; max-height: none; }
+    #player-slot.fill:is(:fullscreen, .cover) video { object-fit: cover; }
+    #player-slot:is(:fullscreen, .cover) .player-head { position: absolute; top: 0; left: 0; right: 0; z-index: 11; background: rgba(16,15,18,.75); border: 0; transition: opacity .2s; }
+    #player-slot:is(:fullscreen, .cover) .idle .player-head { opacity: 0; pointer-events: none; }
+    /* Fullscreen asked for by the remote: browsers allow the real one only after a click on the page. */
+    #player-slot.cover { position: fixed; inset: 0; z-index: 100; }
+    body:has(#player-slot.cover) { overflow: hidden; }
+    .remote-on { color: var(--accent-hover); }
+    dialog {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px;
+      padding: 0; width: min(360px, calc(100vw - 32px)); text-align: center;
+    }
+    .dialog-in { padding: 24px; }
+    dialog::backdrop { background: rgba(0,0,0,.65); }
+    dialog h2 { font-size: 18px; margin: 0 0 6px; }
+    dialog p { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0; }
+    #remote-qr { width: 220px; height: 220px; margin: 18px auto 14px; padding: 14px; background: #fff; border-radius: 14px; }
+    #remote-qr svg { display: block; width: 100%; height: 100%; }
+    #remote-code { font-size: 28px; font-weight: 700; letter-spacing: .16em; margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
+    #remote-phones { color: var(--text); font-weight: 600; }
+    .dialog-row { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
+    #toast {
+      position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 110; padding: 11px 18px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 22px; font-size: 14px; font-weight: 500;
+    }
     .ep-list { display: flex; flex-direction: column; gap: 8px; }
     .ep-row {
       background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
@@ -248,6 +269,7 @@
           <a class="nav-btn" id="nav-list" href="/" title="Home" aria-label="Home" onclick="spaLink(event, '/')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></a>
           <a class="nav-btn" id="nav-downloads" href="/downloads" title="Downloads & Settings" aria-label="Downloads & Settings" onclick="spaLink(event, '/downloads')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></a>
           <a class="nav-btn" id="nav-search" href="/search" title="Search" aria-label="Search" onclick="spaLink(event, '/search')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a>
+          <button class="nav-btn" id="nav-remote" title="Remote control" aria-label="Remote control" onclick="openRemote()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" x2="2.01" y1="20" y2="20"/></svg></button>
         </div>
         <div class="disk-ring" id="disk-ring">
           <span id="disk-pct">--%</span>
@@ -257,6 +279,20 @@
     </div>
   </header>
   <main id="app"></main>
+  <dialog id="remote-box" aria-labelledby="remote-title" onclick="if(event.target===this)this.close()" onclose="remoteBoxClosed()">
+    <div class="dialog-in">
+      <h2 id="remote-title">Use your phone as a remote</h2>
+      <p>In the fanime app, tap the same icon as here and scan this code.</p>
+      <div id="remote-qr"></div>
+      <p>Or type it:</p>
+      <div id="remote-code">······</div>
+      <p id="remote-phones" role="status"></p>
+      <div class="dialog-row">
+        <button class="btn btn-sm btn-ghost" id="remote-off" onclick="stopRemote()">Disconnect</button>
+        <button class="btn btn-sm" onclick="document.getElementById('remote-box').close()">Close</button>
+      </div>
+    </div>
+  </dialog>
 
   <script>
     const app = document.getElementById('app');
@@ -264,6 +300,7 @@
     let currentPlaying = null;
     let currentAnimeData = null;
     let nextEpTimer = null;
+    let nowPlaying = null; // what is in the player, for the remote
 
     function fmtMB(b) {
       if (!b || b <= 0) return '0 MB';
@@ -279,7 +316,7 @@
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       currentPlaying = null;
       history.pushState({}, '', path);
-      renderRoute();
+      return renderRoute();
     }
     function spaLink(e, path) {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -441,6 +478,7 @@
       unfill: '<path d="m15 15 6 6m-6-6v4.8m0-4.8h4.8"/><path d="M9 19.8V15m0 0H4.2M9 15l-6 6"/><path d="M15 4.2V9m0 0h4.8M15 9l6-6"/><path d="M9 4.2V9m0 0H4.2M9 9 3 3"/>',
     };
     const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
+    const isFull = () => !!document.fullscreenElement || !!document.querySelector('#player-slot.cover');
     const getVid = () => document.getElementById('vid-el');
     function setCtl(id, name, label) {
       const b = document.getElementById(id);
@@ -493,20 +531,34 @@
     // keeps our controls visible. "fill" crops the video to cover the whole screen.
     function toggleFull(fill) {
       const slot = document.getElementById('player-slot');
-      if (!document.fullscreenElement) {
+      if (!isFull()) {
         slot.classList.toggle('fill', fill);
         if (slot.requestFullscreen) slot.requestFullscreen().catch(() => {});
         else getVid().webkitEnterFullscreen?.(); // iPhone
       } else if (fill) {
         slot.classList.toggle('fill');
         syncFull();
-      } else document.exitFullscreen();
+      } else exitFull();
+    }
+    function exitFull() {
+      document.querySelector('#player-slot.cover')?.classList.remove('cover');
+      if (document.fullscreenElement) document.exitFullscreen();
+      syncFull();
+    }
+    function closePlayer() {
+      cancelNextEp();
+      exitFull();
+      document.getElementById('player-slot').innerHTML = '';
+      nowPlaying = null;
+      reportRemote();
     }
     function syncFull() {
-      const on = !!document.fullscreenElement;
+      if (!getVid()) return;
+      const on = isFull();
       const filled = on && document.getElementById('player-slot').classList.contains('fill');
       setCtl('full-btn', on ? 'unfull' : 'full', on ? 'Exit fullscreen (f)' : 'Fullscreen (f)');
       setCtl('fill-btn', filled ? 'unfill' : 'fill', filled ? 'Fit to screen' : 'Fill screen');
+      reportRemote();
     }
     document.addEventListener('fullscreenchange', () => { syncFull(); wakeControls(); });
 
@@ -521,6 +573,7 @@
       else if (e.key === 'ArrowRight') vid.currentTime += 5;
       else if (e.key === 'm') vid.muted = !vid.muted;
       else if (e.key === 'f') toggleFull(false);
+      else if (e.key === 'Escape' && document.querySelector('#player-slot.cover')) exitFull();
       else { if (e.key === 'Tab') wakeControls(); return; }
       e.preventDefault();
       wakeControls();
@@ -533,7 +586,11 @@
         paint(seek, vid.duration ? vid.currentTime / vid.duration * 1000 : 0);
         document.getElementById('ctl-time').textContent = `${fmtTime(vid.currentTime)} / ${fmtTime(vid.duration)}`;
       };
-      const syncPlay = () => { setCtl('play-btn', vid.paused ? 'play' : 'pause', vid.paused ? 'Play (space)' : 'Pause (space)'); wakeControls(); };
+      const syncPlay = () => {
+        if (getVid() !== vid) return; // the last word of the episode before
+        setCtl('play-btn', vid.paused ? 'play' : 'pause', vid.paused ? 'Play (space)' : 'Pause (space)');
+        wakeControls();
+      };
       const syncVol = () => {
         const silent = vid.muted || !vid.volume;
         setCtl('mute-btn', silent ? 'muted' : 'volume', silent ? 'Unmute (m)' : 'Mute (m)');
@@ -542,21 +599,27 @@
       ['timeupdate', 'seeking', 'durationchange'].forEach(ev => vid.addEventListener(ev, syncTime));
       ['play', 'pause', 'ended'].forEach(ev => vid.addEventListener(ev, syncPlay));
       vid.addEventListener('volumechange', syncVol);
-      vid.addEventListener('ratechange', () => { document.getElementById('rate-btn').textContent = `${vid.playbackRate}x`; });
       seek.oninput = () => { if (vid.duration) vid.currentTime = seek.value / 1000 * vid.duration; wakeControls(); };
       vol.oninput = () => { vid.volume = +vol.value; vid.muted = false; wakeControls(); };
       setCtl('pip-btn', 'pip', 'Picture in picture');
       if (!document.pictureInPictureEnabled) document.getElementById('pip-btn').remove();
-      syncTime(); syncPlay(); syncVol(); syncFull();
+      const syncRate = () => { document.getElementById('rate-btn').textContent = `${vid.playbackRate}x`; };
+      vid.addEventListener('ratechange', syncRate);
+      syncTime(); syncPlay(); syncVol(); syncRate(); syncFull();
     }
 
     function playEp(id, title, ep) {
       cancelNextEp();
       currentPlaying = ep;
       const slot = document.getElementById('player-slot');
+      const before = getVid(); // the next episode keeps the volume and the speed
       const src = `/video/${id}/${ep}?title=${encodeURIComponent(title)}`;
       const eps = currentAnimeData?.episodes || [];
       const nextEp = eps.find(x => x.number === ep + 1 && x.downloaded);
+      nowPlaying = {
+        id, title, ep, cover: currentAnimeData?.anime?.cover || '', next: !!nextEp,
+        prev: eps.some(x => x.number === ep - 1 && x.downloaded), skip: null, blocked: false,
+      };
 
       slot.innerHTML = `
         <div class="player-box" id="player-box" onpointermove="if(event.pointerType!=='touch')wakeControls()" onpointerleave="if(event.pointerType!=='touch')hideControls()">
@@ -564,7 +627,7 @@
             <span>Playing: ${title} — Episode ${ep}</span>
             <div style="display:flex;gap:8px;align-items:center">
               ${nextEp ? `<button class="btn btn-sm" onclick="playEp(${id}, ${JSON.stringify(title).replace(/"/g, '&quot;')}, ${ep + 1})">Next Ep ${ep + 1} →</button>` : ''}
-              <button class="btn btn-sm btn-ghost" onclick="cancelNextEp();if(document.fullscreenElement)document.exitFullscreen();document.getElementById('player-slot').innerHTML=''">Close</button>
+              <button class="btn btn-sm btn-ghost" onclick="closePlayer()">Close</button>
             </div>
           </div>
           <div class="video-wrap" id="video-wrap">
@@ -587,7 +650,15 @@
       `;
       const vid = document.getElementById('vid-el');
       if (vid) {
+        if (before) {
+          vid.volume = before.volume;
+          vid.muted = before.muted;
+          vid.defaultPlaybackRate = vid.playbackRate = before.playbackRate;
+        }
         initControls(vid);
+        ['play', 'pause', 'ended', 'seeked', 'durationchange', 'volumechange', 'ratechange', 'error'].forEach(ev => vid.addEventListener(ev, reportRemote));
+        vid.addEventListener('playing', () => { if (nowPlaying) nowPlaying.blocked = false; reportRemote(); });
+        reportRemote();
         const malId = currentAnimeData?.anime?.idMal || 0;
         let skipSections = [];
         if (malId > 0) {
@@ -604,6 +675,7 @@
         }
         let lastSkipKey = '';
         vid.addEventListener('timeupdate', () => {
+          if (getVid() !== vid) return;
           const t = vid.currentTime;
           const active = skipSections.find(s => t >= s.start && t < s.end - 1);
           const existing = document.getElementById('skip-wrap');
@@ -615,6 +687,7 @@
             if (existing && lastSkipKey === key) return;
             lastSkipKey = key;
             if (existing) existing.remove();
+            setRemoteSkip(showSkip ? active : null);
 
             const box = document.getElementById('player-box');
             if (!box) return;
@@ -639,6 +712,7 @@
           } else if (existing) {
             existing.remove();
             lastSkipKey = '';
+            setRemoteSkip(null);
           }
         });
       }
@@ -670,6 +744,222 @@
         });
       }
       slot.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // Remote control: a phone with the fanime app scans the code and controls this page
+    // (remote.go). The page listens only after the button was pressed.
+    let remote = null; // { source, code, key, phones }
+    const remoteBox = document.getElementById('remote-box');
+
+    function toast(text) {
+      document.getElementById('toast')?.remove();
+      const el = document.createElement('div');
+      el.id = 'toast';
+      el.setAttribute('role', 'status');
+      el.textContent = text;
+      (document.fullscreenElement || document.body).appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function openRemote() {
+      if (!remote) startRemote();
+      showRemote();
+      remoteBox.showModal();
+    }
+    // Closed without a phone: nothing to listen for.
+    function remoteBoxClosed() { if (remote && !remote.used) stopRemote(); }
+
+    function startRemote() {
+      const kept = JSON.parse(sessionStorage.getItem('remote') || 'null');
+      const r = remote = { code: kept?.code || '', key: kept?.key || '', phones: [], used: !!kept?.used };
+      connectRemote(r);
+    }
+    function connectRemote(r) {
+      if (remote !== r) return;
+      r.source = new EventSource(`/api/remote/screen?code=${r.code}&key=${r.key}`);
+      const on = (name, fn) => r.source.addEventListener(name, e => { if (remote === r) fn(JSON.parse(e.data)); });
+      // The browser would connect again by itself, but with the first address: without the code.
+      r.source.onerror = () => { r.source.close(); setTimeout(() => connectRemote(r), 2000); };
+      on('hello', d => { r.code = d.code; r.key = d.key; keepRemote(); showRemote(); reportRemote(); });
+      on('phones', names => {
+        const more = names.length > r.phones.length;
+        r.phones = names;
+        if (more) {
+          r.used = true;
+          keepRemote();
+          if (remoteBox.open) remoteBox.close();
+          toast(`${names.join(', ')} connected`);
+        }
+        showRemote();
+      });
+      on('command', c => obeyRemote(c));
+      // This tab was copied and the copy has the code now: go on without a remote.
+      on('replaced', () => { r.source.close(); remote = null; sessionStorage.removeItem('remote'); if (remoteBox.open) remoteBox.close(); showRemote(); });
+    }
+    function keepRemote() { sessionStorage.setItem('remote', JSON.stringify({ code: remote.code, key: remote.key, used: remote.used })); }
+    function stopRemote() {
+      const r = remote;
+      remote = null;
+      sessionStorage.removeItem('remote');
+      if (r) {
+        r.source.close();
+        if (r.code) postRemote({ code: r.code, key: r.key, bye: true }).catch(() => {});
+      }
+      if (remoteBox.open) remoteBox.close();
+      showRemote();
+    }
+    function postRemote(body) {
+      return fetch('/api/remote/screen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    }
+
+    function showRemote() {
+      const phones = remote?.phones || [];
+      document.getElementById('nav-remote').classList.toggle('remote-on', phones.length > 0);
+      if (!remote) return;
+      document.getElementById('remote-code').textContent = remote.code ? `${remote.code.slice(0, 3)} ${remote.code.slice(3)}` : '······';
+      document.getElementById('remote-qr').innerHTML = remote.code ? qrSvg('fanime://remote/' + remote.code) : '';
+      document.getElementById('remote-phones').textContent = phones.length ? 'Connected: ' + phones.join(', ') : 'Waiting for a phone…';
+      document.getElementById('remote-off').style.display = remote.used ? '' : 'none';
+    }
+
+    function setRemoteSkip(section) {
+      if (nowPlaying) nowPlaying.skip = section;
+      reportRemote();
+    }
+
+    function remoteState() {
+      const vid = getVid();
+      if (!nowPlaying || !vid) return { id: 0 };
+      const p = nowPlaying;
+      return {
+        id: p.id, title: p.title, cover: p.cover, ep: p.ep, prev: p.prev, next: p.next,
+        skip: p.skip ? p.skip.type : '', blocked: p.blocked, failed: !!vid.error,
+        playing: !vid.paused && !vid.ended, time: vid.currentTime || 0, length: isFinite(vid.duration) ? vid.duration : 0,
+        rate: vid.playbackRate, volume: vid.volume, muted: vid.muted, full: isFull(),
+      };
+    }
+    // One report at a time, so an old one never arrives after a new one.
+    let reporting = false, reportAgain = false;
+    async function reportRemote() {
+      if (!remote?.code) return;
+      if (reporting) { reportAgain = true; return; }
+      reporting = true;
+      do {
+        reportAgain = false;
+        await new Promise(done => setTimeout(done, 60)); // events come in groups
+        if (!remote?.code) break;
+        try { await postRemote({ code: remote.code, key: remote.key, state: remoteState() }); } catch (_e) {}
+      } while (reportAgain);
+      reporting = false;
+    }
+    setInterval(() => { const vid = getVid(); if (vid && !vid.paused) reportRemote(); }, 5000);
+
+    // Leaving the anime page takes the player with it.
+    new MutationObserver(() => {
+      if (nowPlaying && !getVid()) { nowPlaying = null; reportRemote(); }
+    }).observe(app, { childList: true });
+
+    async function obeyRemote(c) {
+      if (c.do === 'open') return openFromRemote(c.id, c.ep);
+      const vid = getVid(), p = nowPlaying;
+      if (!vid || !p) return reportRemote();
+      const limit = t => Math.max(0, Math.min(t, vid.duration || 0));
+      if (c.do === 'toggle') {
+        cancelNextEp();
+        if (vid.paused) startFromRemote(); else vid.pause();
+      } else if (c.do === 'seek') { cancelNextEp(); vid.currentTime = limit(c.value); }
+      else if (c.do === 'jump') { cancelNextEp(); vid.currentTime = limit(vid.currentTime + c.value); }
+      else if (c.do === 'skip' && p.skip) vid.currentTime = p.skip.end;
+      else if (c.do === 'prev' && p.prev) { playEp(p.id, p.title, p.ep - 1); startFromRemote(); }
+      else if (c.do === 'next' && p.next) { playEp(p.id, p.title, p.ep + 1); startFromRemote(); }
+      else if (c.do === 'volume') { vid.volume = Math.max(0, Math.min(1, c.value)); vid.muted = false; }
+      else if (c.do === 'mute') vid.muted = !vid.muted;
+      else if (c.do === 'rate') cycleRate();
+      else if (c.do === 'full') fullFromRemote(!isFull());
+      else if (c.do === 'close') return closePlayer();
+      wakeControls();
+      reportRemote();
+    }
+
+    function startFromRemote() {
+      const p = nowPlaying;
+      getVid().play().catch(e => {
+        // A page nobody clicked on since it was loaded may not play sound.
+        if (e.name !== 'NotAllowedError' || nowPlaying !== p) return;
+        p.blocked = true;
+        toast('Click anywhere on this page to let the remote play');
+        document.addEventListener('click', () => { if (nowPlaying === p && p.blocked) getVid()?.play().catch(() => {}); }, { once: true });
+        reportRemote();
+      });
+    }
+
+    async function fullFromRemote(on) {
+      if (!on) return exitFull();
+      const slot = document.getElementById('player-slot');
+      try { await slot.requestFullscreen(); } catch (_e) { slot.classList.add('cover'); syncFull(); }
+    }
+
+    let opening = 0;
+    async function openFromRemote(id, ep) {
+      const turn = ++opening, full = isFull();
+      if (currentAnimeData?.anime?.id !== id || !document.getElementById('player-slot')) await nav('/anime/' + id);
+      else await updateAnimePage(id, false); // the episode may be new
+      if (turn !== opening) return;
+      const data = currentAnimeData;
+      if (data?.anime?.id !== id || !data.episodes?.some(x => x.number === ep && x.downloaded)) {
+        toast(`Episode ${ep} is not downloaded`);
+        return reportRemote();
+      }
+      playEp(id, data.anime.title, ep);
+      startFromRemote();
+      if (full && !isFull()) fullFromRemote(true);
+    }
+
+    // A QR code of version 2, level M (25 x 25, at most 26 letters), which is all the remote needs.
+    function qrSvg(text) {
+      const N = 25, bytes = new TextEncoder().encode(text);
+      if (bytes.length > 26) throw new Error('too long for this QR code');
+      let bits = '0100' + bytes.length.toString(2).padStart(8, '0') + [...bytes].map(b => b.toString(2).padStart(8, '0')).join('') + '0000';
+      bits = bits.slice(0, 224).padEnd(Math.ceil(Math.min(bits.length, 224) / 8) * 8, '0');
+      const words = bits.match(/.{8}/g).map(b => parseInt(b, 2));
+      for (let pad = 0xEC; words.length < 28; pad ^= 0xEC ^ 0x11) words.push(pad);
+      // Reed-Solomon: 16 correction bytes
+      const mul = (a, b) => { let r = 0; for (; b; b >>= 1) { if (b & 1) r ^= a; a = a << 1 ^ (a & 128 ? 0x11D : 0); } return r; };
+      let gen = [1];
+      for (let i = 0, root = 1; i < 16; i++, root = mul(root, 2)) {
+        const g = [...gen, 0];
+        gen.forEach((c, j) => { g[j + 1] ^= mul(c, root); });
+        gen = g;
+      }
+      const rest = [...words, ...Array(16).fill(0)];
+      for (let i = 0; i < 28; i++) { const f = rest[i]; gen.forEach((c, j) => { rest[i + j] ^= mul(c, f); }); }
+      const all = [...words, ...rest.slice(28)].map(b => b.toString(2).padStart(8, '0')).join('') + '0000000';
+
+      const dark = Array.from({ length: N }, () => Array(N).fill(0)), fixed = Array.from({ length: N }, () => Array(N).fill(false));
+      const set = (x, y, v) => { if (x >= 0 && y >= 0 && x < N && y < N) { dark[y][x] = +v; fixed[y][x] = true; } };
+      for (let i = 0; i < N; i++) { set(i, 6, i % 2 === 0); set(6, i, i % 2 === 0); }
+      const square = (cx, cy, size, ring) => { // rings around a middle; `ring` is the light one
+        for (let y = -size; y <= size; y++) for (let x = -size; x <= size; x++) { const d = Math.max(Math.abs(x), Math.abs(y)); set(cx + x, cy + y, d !== ring && d !== 4); }
+      };
+      square(3, 3, 4, 2); square(N - 4, 3, 4, 2); square(3, N - 4, 4, 2); square(18, 18, 2, 1);
+      // Format: level M (00) with mask 0, and its fixed correction bits: 101010000010010
+      const format = 0b101010000010010;
+      for (let i = 0; i < 15; i++) {
+        const bit = format >> i & 1;
+        if (i < 6) set(8, i, bit); else if (i < 8) set(8, i + 1, bit); else if (i === 8) set(7, 8, bit); else set(14 - i, 8, bit);
+        if (i < 8) set(N - 1 - i, 8, bit); else set(8, N - 15 + i, bit);
+      }
+      set(8, N - 8, 1);
+      let n = 0;
+      for (let right = N - 1, up = true; right > 0; right -= 2, up = !up) {
+        if (right === 6) right--;
+        for (let i = 0; i < N; i++) for (const x of [right, right - 1]) {
+          const y = up ? N - 1 - i : i;
+          if (!fixed[y][x]) dark[y][x] = +all[n++] ^ +((x + y) % 2 === 0);
+        }
+      }
+      const path = dark.flatMap((row, y) => row.map((v, x) => v ? `M${x} ${y}h1v1h-1z` : '')).join('');
+      return `<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="QR code"><path d="${path}"/></svg>`;
     }
 
     async function queueOne(id, title, ep) {
@@ -779,7 +1069,7 @@
       if (p === '/') renderListPage();
       else if (p === '/search') renderSearchPage();
       else if (p === '/downloads') renderDownloadsPage();
-      else if (p.startsWith('/anime/')) renderAnimePage(p.split('/')[2]);
+      else if (p.startsWith('/anime/')) return renderAnimePage(p.split('/')[2]);
       else renderListPage();
     }
 
@@ -803,6 +1093,7 @@
 
     refreshDisk();
     setInterval(refreshDisk, 30000);
+    if (sessionStorage.getItem('remote')) startRemote(); // the page was reloaded
     renderRoute();
   </script>
 </body>

@@ -26,16 +26,42 @@ trusted network.
   episode until fanime restarts.
 - Keeps a history of the last 500 finished or failed downloads.
 - Plays downloaded episodes, with opening and ending times from AniSkip.
+- Can be controlled from a phone, see [Remote control](#remote-control).
 - Saves details and pictures of listed and downloaded titles for offline use.
 
 The download queue is kept in memory, so a restart empties it. Automatic
 downloads are queued again by the next check, manual ones are not.
+
+## Remote control
+
+1. On the web page, press the cast icon at the top. It shows a QR code and the
+   same code as six digits.
+2. In the Android or iOS app, tap the same icon and scan it, or type the digits.
+   The phone's own camera app works too: the code is a `fanime://remote/123456` link.
+3. The phone is now a remote: play, pause, position, 10 seconds back or on,
+   previous and next episode, skip intro and outro, volume, speed, full screen,
+   stop. Tapping a downloaded episode in the app plays it on the web page.
+
+More than one phone can be connected. The phone and the web page must use the
+same fanime server. The page keeps its code after a reload. Disconnect, on the
+page or on the phone, ends it.
+
+Two browser rules apply. A page that nobody clicked on since it was loaded may
+not play sound: it then asks for one click. And only a click can start real full
+screen, so the remote makes the video fill the browser window instead.
+
+How it works (`remote.go`): the page listens to `GET /api/remote/screen`
+(server-sent events) and reports what it plays with `POST` to the same address.
+Phones ask `GET /api/remote/state`, which answers when something changes, and
+send `POST /api/remote/command`. Codes are kept in memory only. Anyone on the
+network who knows the code can control that page.
 
 ## Files
 
 | File | What it is |
 |---|---|
 | `main.go` | Server, API, download queue and scheduler |
+| `remote.go`, `remote_test.go` | The remote control, and its tests |
 | `providers.go` | Finds the MP4 of an episode at each provider |
 | `placeholder.go` | Recognises the placeholder clip by size and SHA-256 |
 | `index.html`, `logo.png` | The web page, built into the binary |
@@ -67,4 +93,5 @@ Logs: `journalctl --user -u fanime -n 50`
 
 ## Build
 
-`go build .` needs Go 1.23.4 or newer and nothing else. There are no tests yet.
+`go build .` needs Go 1.23.4 or newer and nothing else. `go test .` tests the remote
+control; the rest has no tests yet.

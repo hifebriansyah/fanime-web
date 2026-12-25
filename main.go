@@ -1630,6 +1630,8 @@ func main() {
 		http.ServeContent(w, r, st.Name(), st.ModTime(), f)
 	})
 
+	addRemoteRoutes(mux)
+
 	log.Printf("fanime listening on :%s", defaultPort)
 	log.Fatal(http.ListenAndServe(":"+defaultPort, mux))
 }
