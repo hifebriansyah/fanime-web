@@ -26,6 +26,8 @@ trusted network.
   episode until fanime restarts.
 - Keeps a history of the last 500 finished or failed downloads.
 - Plays downloaded episodes, with opening and ending times from AniSkip.
+- Plays an episode while it is still downloading. You can jump as far as the
+  downloaded part goes; when the player catches up, it waits for more.
 - Can be controlled from a phone, see [Remote control](#remote-control).
 - Saves details and pictures of listed and downloaded titles for offline use.
 
@@ -62,6 +64,7 @@ network who knows the code can control that page.
 |---|---|
 | `main.go` | Server, API, download queue and scheduler |
 | `remote.go`, `remote_test.go` | The remote control, and its tests |
+| `growing.go`, `growing_test.go` | Sends an episode that is still downloading, and its tests |
 | `providers.go` | Finds the MP4 of an episode at each provider |
 | `placeholder.go` | Recognises the placeholder clip by size and SHA-256 |
 | `index.html`, `logo.png` | The web page, built into the binary |

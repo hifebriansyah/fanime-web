@@ -198,7 +198,7 @@
     .ctl-time { font-size: 12px; color: #fff; margin: 0 auto 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .controls input[type=range] {
       -webkit-appearance: none; appearance: none; height: 4px; padding: 0; margin: 0; border: 0; border-radius: 2px; cursor: pointer;
-      background: linear-gradient(to right, var(--accent) var(--pos, 0%), rgba(255,255,255,.3) var(--pos, 0%));
+      background: linear-gradient(to right, var(--accent) var(--pos, 0%), rgba(255,255,255,.3) var(--pos, 0%) var(--here, 100%), rgba(255,255,255,.12) var(--here, 100%));
     }
     .controls input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
     .controls input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
@@ -387,6 +387,9 @@
       box.innerHTML = renderCards(data.results);
     }
 
+    // An episode can be played before its download is complete.
+    const canPlay = ep => ep.downloaded || !!(ep.downloadJob?.state === 'downloading' && ep.downloadJob.playable);
+
     async function renderAnimePage(id) {
       app.innerHTML = '<div style="color:var(--muted)">Loading anime...</div>';
       await updateAnimePage(id, true);
@@ -425,16 +428,17 @@
         const j = ep.downloadJob;
         let statusHtml = '<span class="pill pill-muted">Not Downloaded</span>';
         let progHtml = '';
+        const playHtml = `<button class="btn btn-sm" onclick="playEp(${a.id}, ${JSON.stringify(a.title).replace(/"/g, '&quot;')}, ${ep.number})">▶ Play</button>`;
         let actionHtml = `<button class="btn btn-sm btn-ghost" onclick="queueOne(${a.id}, ${JSON.stringify(a.title).replace(/"/g, '&quot;')}, ${ep.number})">Download MP4</button>`;
 
         if (ep.downloaded) {
           statusHtml = `<span class="pill pill-green">MP4 Ready (${fmtMB(ep.sizeBytes)})</span>`;
-          actionHtml = `<button class="btn btn-sm" onclick="playEp(${a.id}, ${JSON.stringify(a.title).replace(/"/g, '&quot;')}, ${ep.number})">▶ Play</button>`;
+          actionHtml = playHtml;
         } else if (j) {
           if (j.state === 'downloading' || j.state === 'fetching') {
             statusHtml = `<span class="pill pill-blue">${j.state === 'fetching' ? 'Fetching URL...' : `${j.percent}% • ${fmtMB(j.downloadedBytes)}${j.totalBytes ? ' / ' + fmtMB(j.totalBytes) : ''} • ${fmtSpeed(j.speedBps)}`}</span>`;
             progHtml = `<div class="progress-wrap"><div class="progress-fill" style="width:${j.percent || 0}%"></div></div>`;
-            actionHtml = '';
+            actionHtml = canPlay(ep) ? playHtml : '';
           } else if (j.state === 'queued') {
             statusHtml = `<span class="pill pill-amber">Queued</span>`;
             actionHtml = '';
@@ -569,8 +573,8 @@
       if (e.key === ' ' && e.target.closest('button, a')) { wakeControls(); return; }
       if (e.target.type === 'range' && e.key.startsWith('Arrow')) { wakeControls(); return; }
       if (e.key === ' ' || e.key === 'k') togglePlay();
-      else if (e.key === 'ArrowLeft') vid.currentTime -= 5;
-      else if (e.key === 'ArrowRight') vid.currentTime += 5;
+      else if (e.key === 'ArrowLeft') seekTo(vid.currentTime - 5);
+      else if (e.key === 'ArrowRight') seekTo(vid.currentTime + 5);
       else if (e.key === 'm') vid.muted = !vid.muted;
       else if (e.key === 'f') toggleFull(false);
       else if (e.key === 'Escape' && document.querySelector('#player-slot.cover')) exitFull();
@@ -579,11 +583,24 @@
       wakeControls();
     });
 
+    // How much of the playing episode is on the server, from 0 to 1.
+    function partHere() {
+      const j = currentAnimeData?.episodes?.find(x => x.number === nowPlaying?.ep && !x.downloaded)?.downloadJob;
+      return j?.state === 'downloading' && j.totalBytes ? Math.min(1, j.downloadedBytes / j.totalBytes) : 1;
+    }
+    // While the episode is still being downloaded, only the part that is on the server can be reached.
+    function seekTo(t) {
+      const vid = getVid(), end = vid.duration || 0;
+      const here = partHere() < 1 ? Math.max(vid.currentTime, end * partHere() - 30) : end;
+      vid.currentTime = Math.max(0, Math.min(t, here));
+    }
+
     function initControls(vid) {
       const seek = document.getElementById('seek'), vol = document.getElementById('vol');
       const paint = (el, v) => { el.value = v; el.style.setProperty('--pos', `${v / el.max * 100}%`); };
       const syncTime = () => {
         paint(seek, vid.duration ? vid.currentTime / vid.duration * 1000 : 0);
+        seek.style.setProperty('--here', `${partHere() * 100}%`);
         document.getElementById('ctl-time').textContent = `${fmtTime(vid.currentTime)} / ${fmtTime(vid.duration)}`;
       };
       const syncPlay = () => {
@@ -599,7 +616,7 @@
       ['timeupdate', 'seeking', 'durationchange'].forEach(ev => vid.addEventListener(ev, syncTime));
       ['play', 'pause', 'ended'].forEach(ev => vid.addEventListener(ev, syncPlay));
       vid.addEventListener('volumechange', syncVol);
-      seek.oninput = () => { if (vid.duration) vid.currentTime = seek.value / 1000 * vid.duration; wakeControls(); };
+      seek.oninput = () => { if (vid.duration) { seekTo(seek.value / 1000 * vid.duration); syncTime(); } wakeControls(); };
       vol.oninput = () => { vid.volume = +vol.value; vid.muted = false; wakeControls(); };
       setCtl('pip-btn', 'pip', 'Picture in picture');
       if (!document.pictureInPictureEnabled) document.getElementById('pip-btn').remove();
@@ -615,10 +632,10 @@
       const before = getVid(); // the next episode keeps the volume and the speed
       const src = `/video/${id}/${ep}?title=${encodeURIComponent(title)}`;
       const eps = currentAnimeData?.episodes || [];
-      const nextEp = eps.find(x => x.number === ep + 1 && x.downloaded);
+      const nextEp = eps.find(x => x.number === ep + 1 && canPlay(x));
       nowPlaying = {
         id, title, ep, cover: currentAnimeData?.anime?.cover || '', next: !!nextEp,
-        prev: eps.some(x => x.number === ep - 1 && x.downloaded), skip: null, blocked: false,
+        prev: eps.some(x => x.number === ep - 1 && canPlay(x)), skip: null, blocked: false,
       };
 
       slot.innerHTML = `
@@ -698,7 +715,7 @@
               const sb = document.createElement('button');
               sb.className = 'skip-btn';
               sb.textContent = `Skip ${active.type} →`;
-              sb.onclick = () => { vid.currentTime = active.end; wrap.remove(); lastSkipKey = ''; };
+              sb.onclick = () => { seekTo(active.end); wrap.remove(); lastSkipKey = ''; };
               wrap.appendChild(sb);
             }
             if (showNext) {
@@ -863,13 +880,12 @@
       if (c.do === 'open') return openFromRemote(c.id, c.ep);
       const vid = getVid(), p = nowPlaying;
       if (!vid || !p) return reportRemote();
-      const limit = t => Math.max(0, Math.min(t, vid.duration || 0));
       if (c.do === 'toggle') {
         cancelNextEp();
         if (vid.paused) startFromRemote(); else vid.pause();
-      } else if (c.do === 'seek') { cancelNextEp(); vid.currentTime = limit(c.value); }
-      else if (c.do === 'jump') { cancelNextEp(); vid.currentTime = limit(vid.currentTime + c.value); }
-      else if (c.do === 'skip' && p.skip) vid.currentTime = p.skip.end;
+      } else if (c.do === 'seek') { cancelNextEp(); seekTo(c.value); }
+      else if (c.do === 'jump') { cancelNextEp(); seekTo(vid.currentTime + c.value); }
+      else if (c.do === 'skip' && p.skip) seekTo(p.skip.end);
       else if (c.do === 'prev' && p.prev) { playEp(p.id, p.title, p.ep - 1); startFromRemote(); }
       else if (c.do === 'next' && p.next) { playEp(p.id, p.title, p.ep + 1); startFromRemote(); }
       else if (c.do === 'volume') { vid.volume = Math.max(0, Math.min(1, c.value)); vid.muted = false; }
@@ -906,7 +922,7 @@
       else await updateAnimePage(id, false); // the episode may be new
       if (turn !== opening) return;
       const data = currentAnimeData;
-      if (data?.anime?.id !== id || !data.episodes?.some(x => x.number === ep && x.downloaded)) {
+      if (data?.anime?.id !== id || !data.episodes?.some(x => x.number === ep && canPlay(x))) {
         toast(`Episode ${ep} is not downloaded`);
         return reportRemote();
       }

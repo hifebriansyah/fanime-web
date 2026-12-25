@@ -53,6 +53,7 @@ type DownloadJob struct {
 	TotalBytes      int64   `json:"totalBytes"`
 	SpeedBps        float64 `json:"speedBps"`
 	Percent         int     `json:"percent"`
+	Playable        bool    `json:"playable"` // enough is here to start watching
 	Error           string  `json:"error,omitempty"`
 	Tier            int     `json:"-"` // 0=manual, 1=myList, 2=top10
 }
@@ -932,7 +933,7 @@ func executeDownload(job *DownloadJob) {
 
 	var f *os.File
 	if resp.StatusCode == http.StatusPartialContent && existingSize > 0 {
-		f, err = os.OpenFile(partPath, os.O_WRONLY|os.O_APPEND, 0o644)
+		f, err = os.OpenFile(partPath, os.O_RDWR|os.O_APPEND, 0o644)
 	} else {
 		existingSize = 0
 		f, err = os.Create(partPath)
@@ -959,6 +960,7 @@ func executeDownload(job *DownloadJob) {
 	downloaded := existingSize
 	lastTick := time.Now()
 	var bytesSinceTick int64
+	playable := false
 
 	for {
 		n, readErr := resp.Body.Read(buf)
@@ -985,6 +987,10 @@ func executeDownload(job *DownloadJob) {
 
 			now := time.Now()
 			if now.Sub(lastTick) >= 500*time.Millisecond {
+				if !playable && totalBytes >= minEpisodeSize {
+					end := indexEnd(f)
+					playable = end > 0 && downloaded > end
+				}
 				elapsed := now.Sub(lastTick).Seconds()
 				speed := float64(bytesSinceTick) / elapsed
 				pct := 0
@@ -998,6 +1004,7 @@ func executeDownload(job *DownloadJob) {
 				job.DownloadedBytes = downloaded
 				job.SpeedBps = speed
 				job.Percent = pct
+				job.Playable = playable
 				dlMu.Unlock()
 				lastTick = now
 				bytesSinceTick = 0
@@ -1617,7 +1624,9 @@ func main() {
 		filePath := filepath.Join(c.LibraryDir, safeTitle, fmt.Sprintf("%s - Episode %02d.mp4", safeTitle, ep))
 		f, err := os.Open(filePath)
 		if err != nil {
-			http.NotFound(w, r)
+			if !serveGrowing(w, r, id, ep, filePath+".part") {
+				http.NotFound(w, r)
+			}
 			return
 		}
 		defer f.Close()
