@@ -3,6 +3,11 @@
 A small Go web app for the home network: browse anime, download episodes and
 watch them in the browser. Open [fanime](http://mf-asus.local:3002/).
 
+It has a native Android app, `../fanime-android`
+([repo](https://github.com/hifebriansyah/fanime-android)), and a native iOS app, `../fanime-ios`
+([repo](https://github.com/hifebriansyah/fanime-ios)). A change here usually needs the
+same change in both (see `AGENTS.md`).
+
 There is no login, and it listens on every network interface. Keep it on a
 trusted network.
 
