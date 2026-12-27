@@ -25,12 +25,15 @@ var staticFS embed.FS
 
 const (
 	defaultPort       = "3002"
-	configPath        = "/home/mf/.config/seanime/fanime-config.json"
-	listsCachePath    = "/home/mf/.config/seanime/fanime-lists-cache.json"
 	defaultLibraryDir = "/home/mf/.config/seanime/anime"
 	defaultALUser     = "hifebriansyah"
 	offlineCacheDir   = "/home/mf/.config/seanime/fanime-offline"
 	dlHistoryPath     = "/home/mf/.config/seanime/fanime-dl-history.json"
+)
+
+var (
+	configPath     = "/home/mf/.config/seanime/fanime-config.json"
+	listsCachePath = "/home/mf/.config/seanime/fanime-lists-cache.json"
 )
 
 type Config struct {
@@ -41,6 +44,7 @@ type Config struct {
 	AutoDlIntervalMin int      `json:"autoDlIntervalMin"`
 	Providers         []string `json:"providers"`
 	LocalListIDs      []int    `json:"localListIds"`
+	ExcludedListIDs   []int    `json:"excludedListIds,omitempty"`
 }
 
 type DownloadJob struct {
@@ -611,25 +615,192 @@ func isInLocalList(id int) bool {
 	return false
 }
 
+func isExcludedFromList(id int) bool {
+	cfgMu.RLock()
+	defer cfgMu.RUnlock()
+	for _, x := range cfg.ExcludedListIDs {
+		if x == id {
+			return true
+		}
+	}
+	return false
+}
+
+func isInMyList(id int) bool {
+	if isExcludedFromList(id) {
+		return false
+	}
+	if isInLocalList(id) {
+		return true
+	}
+	listsMu.RLock()
+	loaded := !listsAt.IsZero() || len(cachedMy) > 0
+	if loaded {
+		for _, a := range cachedMy {
+			if a.ID == id {
+				listsMu.RUnlock()
+				return true
+			}
+		}
+		listsMu.RUnlock()
+		return false
+	}
+	listsMu.RUnlock()
+	my, _, _ := getCachedLists(false)
+	for _, a := range my {
+		if a.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func addToList(id int) {
+	cfgMu.Lock()
+	exists := false
+	for _, x := range cfg.LocalListIDs {
+		if x == id {
+			exists = true
+			break
+		}
+	}
+	if !exists {
+		cfg.LocalListIDs = append(cfg.LocalListIDs, id)
+	}
+	if len(cfg.ExcludedListIDs) > 0 {
+		kept := cfg.ExcludedListIDs[:0]
+		for _, x := range cfg.ExcludedListIDs {
+			if x != id {
+				kept = append(kept, x)
+			}
+		}
+		cfg.ExcludedListIDs = kept
+	}
+	saveConfigLocked()
+	cfgMu.Unlock()
+
+	listsMu.RLock()
+	inCached := false
+	for _, a := range cachedMy {
+		if a.ID == id {
+			inCached = true
+			break
+		}
+	}
+	var found *AnimeSummary
+	if !inCached {
+		for _, grp := range [][]AnimeSummary{cachedToday, cachedWeek} {
+			for _, a := range grp {
+				if a.ID == id {
+					c := a
+					c.Source = "local"
+					found = &c
+					break
+				}
+			}
+			if found != nil {
+				break
+			}
+		}
+	}
+	listsMu.RUnlock()
+
+	if !inCached && found == nil {
+		detailMu.RLock()
+		if dc, ok := detailCache[id]; ok {
+			s := parseAniListMedia(dc.media, "local")
+			found = &s
+		}
+		detailMu.RUnlock()
+	}
+	if !inCached && found == nil {
+		if m, ok := loadOfflineDetail(id); ok {
+			s := parseAniListMedia(m, "local")
+			found = &s
+		}
+	}
+	if !inCached && found == nil {
+		if m, err := fetchAnimeDetail(id); err == nil {
+			s := parseAniListMedia(m, "local")
+			found = &s
+		}
+	}
+
+	if found != nil {
+		listsMu.Lock()
+		already := false
+		for _, a := range cachedMy {
+			if a.ID == id {
+				already = true
+				break
+			}
+		}
+		if !already {
+			cachedMy = append(cachedMy, *found)
+			saveListsCacheLocked()
+		}
+		listsMu.Unlock()
+	}
+}
+
+func removeFromList(id int) {
+	cfgMu.Lock()
+	next := make([]int, 0, len(cfg.LocalListIDs))
+	for _, x := range cfg.LocalListIDs {
+		if x != id {
+			next = append(next, x)
+		}
+	}
+	cfg.LocalListIDs = next
+	excluded := false
+	for _, x := range cfg.ExcludedListIDs {
+		if x == id {
+			excluded = true
+			break
+		}
+	}
+	if !excluded {
+		cfg.ExcludedListIDs = append(cfg.ExcludedListIDs, id)
+	}
+	saveConfigLocked()
+	cfgMu.Unlock()
+
+	listsMu.Lock()
+	filtered := make([]AnimeSummary, 0, len(cachedMy))
+	for _, a := range cachedMy {
+		if a.ID != id {
+			filtered = append(filtered, a)
+		}
+	}
+	cachedMy = filtered
+	saveListsCacheLocked()
+	listsMu.Unlock()
+}
+
 func fetchCombinedMyList() []AnimeSummary {
 	al := fetchMyAniListCollection()
 	seen := map[int]bool{}
+	out := make([]AnimeSummary, 0, len(al))
 	for _, a := range al {
+		if isExcludedFromList(a.ID) {
+			continue
+		}
+		out = append(out, a)
 		seen[a.ID] = true
 	}
 	cfgMu.RLock()
 	localIDs := append([]int(nil), cfg.LocalListIDs...)
 	cfgMu.RUnlock()
 	for _, id := range localIDs {
-		if seen[id] {
+		if seen[id] || isExcludedFromList(id) {
 			continue
 		}
 		if m, err := fetchAnimeDetail(id); err == nil {
-			al = append(al, parseAniListMedia(m, "local"))
+			out = append(out, parseAniListMedia(m, "local"))
 			seen[id] = true
 		}
 	}
-	return al
+	return out
 }
 
 func fetchTopToday() []AnimeSummary {
@@ -1313,56 +1484,7 @@ func main() {
 			http.Error(w, "invalid id", 400)
 			return
 		}
-		cfgMu.Lock()
-		exists := false
-		for _, x := range cfg.LocalListIDs {
-			if x == req.ID {
-				exists = true
-				break
-			}
-		}
-		if !exists {
-			cfg.LocalListIDs = append(cfg.LocalListIDs, req.ID)
-			saveConfigLocked()
-		}
-		cfgMu.Unlock()
-
-		listsMu.Lock()
-		inCached := false
-		for _, a := range cachedMy {
-			if a.ID == req.ID {
-				inCached = true
-				break
-			}
-		}
-		if !inCached {
-			var found *AnimeSummary
-			for _, grp := range [][]AnimeSummary{cachedToday, cachedWeek} {
-				for _, a := range grp {
-					if a.ID == req.ID {
-						c := a
-						found = &c
-						break
-					}
-				}
-				if found != nil {
-					break
-				}
-			}
-			if found == nil {
-				detailMu.RLock()
-				if dc, ok := detailCache[req.ID]; ok {
-					s := parseAniListMedia(dc.media, "local")
-					found = &s
-				}
-				detailMu.RUnlock()
-			}
-			if found != nil {
-				cachedMy = append(cachedMy, *found)
-				saveListsCacheLocked()
-			}
-		}
-		listsMu.Unlock()
+		addToList(req.ID)
 		go ensureOfflineAnimeCached(req.ID, "", "")
 		writeJSON(w, map[string]any{"inList": true})
 	})
@@ -1377,27 +1499,7 @@ func main() {
 			http.Error(w, "invalid id", 400)
 			return
 		}
-		cfgMu.Lock()
-		next := make([]int, 0, len(cfg.LocalListIDs))
-		for _, x := range cfg.LocalListIDs {
-			if x != req.ID {
-				next = append(next, x)
-			}
-		}
-		cfg.LocalListIDs = next
-		saveConfigLocked()
-		cfgMu.Unlock()
-
-		listsMu.Lock()
-		filtered := make([]AnimeSummary, 0, len(cachedMy))
-		for _, a := range cachedMy {
-			if a.ID != req.ID {
-				filtered = append(filtered, a)
-			}
-		}
-		cachedMy = filtered
-		saveListsCacheLocked()
-		listsMu.Unlock()
+		removeFromList(req.ID)
 		writeJSON(w, map[string]any{"inList": false})
 	})
 
@@ -1497,20 +1599,10 @@ func main() {
 		}
 		dlMu.RUnlock()
 
-		inList := isInLocalList(id)
-		if !inList {
-			for _, a := range fetchMyAniListCollection() {
-				if a.ID == id {
-					inList = true
-					break
-				}
-			}
-		}
-
 		writeJSON(w, map[string]any{
 			"anime":       sum,
 			"description": desc,
-			"inList":      inList,
+			"inList":      isInMyList(id),
 			"episodes":    eps,
 		})
 	})

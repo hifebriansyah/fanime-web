@@ -299,6 +299,8 @@
     let pollTimer = null;
     let currentPlaying = null;
     let currentAnimeData = null;
+    let listSaving = false;
+    let listVersion = 0;
     let nextEpTimer = null;
     let nowPlaying = null; // what is in the player, for the remote
 
@@ -315,6 +317,7 @@
     function nav(path) {
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       currentPlaying = null;
+      listSaving = false;
       history.pushState({}, '', path);
       return renderRoute();
     }
@@ -326,6 +329,7 @@
     window.addEventListener('popstate', () => {
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       currentPlaying = null;
+      listSaving = false;
       renderRoute();
     });
 
@@ -390,6 +394,38 @@
     // An episode can be played before its download is complete.
     const canPlay = ep => ep.downloaded || !!(ep.downloadJob?.state === 'downloading' && ep.downloadJob.playable);
 
+    function syncListBtn(inList) {
+      const btn = document.getElementById('list-btn');
+      if (!btn) return;
+      btn.className = 'btn btn-sm' + (inList ? ' btn-ghost' : '');
+      btn.textContent = inList ? 'In List (Remove)' : '+ Add to List';
+      btn.disabled = listSaving;
+    }
+
+    async function toggleList(id) {
+      if (listSaving || !currentAnimeData || currentAnimeData.anime?.id !== id) return;
+      const target = !currentAnimeData.inList;
+      listSaving = true;
+      listVersion++;
+      syncListBtn(currentAnimeData.inList);
+      try {
+        const res = await fetch(target ? '/api/list/add' : '/api/list/remove', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const body = await res.json();
+        currentAnimeData.inList = !!body.inList;
+        toast(currentAnimeData.inList ? 'Added to My List' : 'Removed from My List');
+      } catch (_e) {
+        toast('List update failed');
+      } finally {
+        listSaving = false;
+        syncListBtn(!!currentAnimeData?.inList);
+      }
+    }
+
     async function renderAnimePage(id) {
       app.innerHTML = '<div style="color:var(--muted)">Loading anime...</div>';
       await updateAnimePage(id, true);
@@ -397,8 +433,11 @@
     }
 
     async function updateAnimePage(id, fullRender) {
+      const lv = listVersion;
       const data = await fetch('/api/anime?id=' + id).then(r => r.json());
+      const prevInList = currentAnimeData?.anime?.id === data.anime?.id ? currentAnimeData.inList : undefined;
       currentAnimeData = data;
+      if ((listSaving || lv !== listVersion) && prevInList !== undefined) currentAnimeData.inList = prevInList;
       const a = data.anime;
       const eps = data.episodes || [];
 
@@ -411,7 +450,8 @@
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <span class="pill pill-muted">${a.status || 'ANIME'}</span>
                 <span class="pill pill-muted">${a.airedEpisodes || a.episodes || '?'} Aired Episodes</span>
-                <button class="btn btn-sm" onclick="queueAll(${a.id}, ${JSON.stringify(a.title).replace(/"/g, '&quot;')}, ${eps.length})">Download All (${eps.length})</button>
+                <button id="list-btn" class="btn btn-sm ${currentAnimeData.inList ? 'btn-ghost' : ''}" onclick="toggleList(${a.id})">${currentAnimeData.inList ? 'In List (Remove)' : '+ Add to List'}</button>
+                <button class="btn btn-sm btn-ghost" onclick="queueAll(${a.id}, ${JSON.stringify(a.title).replace(/"/g, '&quot;')}, ${eps.length})">Download All (${eps.length})</button>
               </div>
               <div class="hero-desc">${(data.description || '').replace(/<[^>]+>/g, '')}</div>
             </div>
@@ -420,6 +460,8 @@
           <div class="section-title"><span>Episodes</span></div>
           <div class="ep-list" id="ep-list-box"></div>
         `;
+      } else {
+        syncListBtn(!!currentAnimeData.inList);
       }
 
       const listEl = document.getElementById('ep-list-box');
